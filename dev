@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+set -eu
+cd "$(dirname "$0")"
+export XDG_CACHE_HOME="$PWD/.local/cache"
+unset LD_LIBRARY_PATH PYTHONHOME PYTHONPATH VIRTUAL_ENV
+exec nix --extra-experimental-features 'nix-command flakes' develop path:./nix "$@"

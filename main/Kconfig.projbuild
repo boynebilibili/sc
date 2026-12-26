@@ -1,0 +1,31 @@
+menu "Particle monitor"
+config PARTICLE_DEMO
+    bool "Simulate environment samples without MAX30105"
+    default n
+    help
+        Environment firmware only. Send labeled synthetic data over ESP-NOW.
+config PARTICLE_LCD
+    bool "Waveshare 1.28 inch GC9A01A display"
+    default n
+config PARTICLE_SDA
+    int "MAX30105 SDA GPIO"
+    range 0 48
+    default 15
+config PARTICLE_SCL
+    int "MAX30105 SCL GPIO"
+    range 0 48
+    default 16
+config PARTICLE_ESPNOW
+    bool "ESP-NOW telemetry (unencrypted broadcast)"
+    default y
+config PARTICLE_CHANNEL
+    int "ESP-NOW channel"
+    depends on PARTICLE_ESPNOW
+    range 1 11
+    default 1
+config PARTICLE_IR_LIMIT
+    int "LCD raw IR warning level (0 disables)"
+    depends on PARTICLE_LCD
+    range 0 262143
+    default 0
+endmenu

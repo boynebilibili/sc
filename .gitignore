@@ -1,0 +1,7 @@
+/.local/
+/build/
+/sdkconfig
+/sdkconfig.old
+/managed_components/
+/sdkconfig.screen*
+/sdkconfig.gateway*

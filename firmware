@@ -1,0 +1,60 @@
+#!/usr/bin/env bash
+set -eu
+cd "$(dirname "$0")"
+case "${1:-}" in
+    ""|help|-h|--help)
+        cat <<'HELP'
+编译  ./firmware build <固件>
+烧录  ./firmware flash <固件> <串口>
+
+固件
+  gateway                    圆屏网关
+  demo                       圆屏演示采集
+  env                        圆屏真实采集
+
+编译全部固件      ./firmware build all
+查找串口          ls -l /dev/serial/by-id/
+HELP
+        exit 0 ;;
+    build|flash)
+        action="$1"
+        variant="${2:-}"
+        case "$variant" in
+            gateway) variant=gateway-lcd ;;
+            demo) variant=environment-lcd-demo ;;
+            env) variant=environment-lcd-real ;;
+        esac
+        case "$variant" in
+            gateway-lcd) role=gateway; dir=build/gateway ;;
+            environment-lcd-demo) role=lcd-demo; dir=build/lcd-demo ;;
+            environment-lcd-real) role=lcd; dir=build/lcd ;;
+            all) role="$variant" ;;
+            *) echo "未知固件，请运行 ./firmware help" >&2; exit 2 ;;
+        esac
+        if [[ "$action" == flash && "$#" == 3 && "$role" != all && "$role" != swapped ]]; then
+            exec ./firmware "$role" -p "$3" flash
+        fi
+        if [[ "$action" != build || "$#" != 2 ]]; then
+            echo "参数错误，请运行 ./firmware help" >&2; exit 2
+        fi
+        if [[ "$role" == all ]]; then
+            ./firmware build gateway
+            ./firmware build demo
+            exec ./firmware build env
+        fi
+        ./firmware "$role"
+        mkdir -p build/images
+        exec ./dev -c bash -ec 'cd "$1"; esptool.py --chip esp32s3 merge_bin -o "$2" @flash_args' _ "$dir" "$PWD/build/images/esp32s3-$variant.bin" ;;
+esac
+case "${1:-}" in
+    demo|lcd-demo) args=(-B build/lcd-demo -D BUILD_GATEWAY=OFF -D "SDKCONFIG=$PWD/build/lcd-demo.config" -D 'SDKCONFIG_DEFAULTS=sdkconfig.defaults;sdkconfig.lcd;sdkconfig.demo') ;;
+    all)
+        if [ "$#" -ne 1 ]; then echo "Usage: ./firmware all" >&2; exit 2; fi
+        exec ./firmware build all ;;
+    env|lcd) args=(-B build/lcd -D BUILD_GATEWAY=OFF -D "SDKCONFIG=$PWD/sdkconfig.screen" -D 'SDKCONFIG_DEFAULTS=sdkconfig.defaults;sdkconfig.lcd') ;;
+    gateway) args=(-B build/gateway -D BUILD_GATEWAY=ON -D "SDKCONFIG=$PWD/sdkconfig.gateway" -D 'SDKCONFIG_DEFAULTS=sdkconfig.defaults;sdkconfig.lcd') ;;
+    *) echo "Usage: ./firmware all | ./firmware {env|demo|gateway|lcd|lcd-demo} [idf.py arguments]" >&2; exit 2 ;;
+esac
+shift
+if [ "$#" -eq 0 ]; then set -- build; fi
+exec ./dev -c idf.py "${args[@]}" "$@"
